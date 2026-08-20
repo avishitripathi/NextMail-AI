@@ -1,0 +1,4 @@
+$kind: collection
+name: NextMail AI API
+variables:
+  jwt_token: ""
