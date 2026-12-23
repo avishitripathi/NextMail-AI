@@ -1,25 +1,32 @@
-const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { COOKIE_NAME, readSession, endSession } = require('../utils/token');
 
 const protect = async (req, res, next) => {
-    try{
-        const token = req.header('Authorization')?.replace('Bearer ', '');
-        if (!token) {
-            return res.status(401).json({ message: 'Access denied. No token provided.' });
-        }
-
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        const user = await User.findById(decoded.id);
-        if(!user){
-            return res.status(401).json({ message: 'Inavalid token.' });
-        }
-
-        req.user = user;
-        next();
-    
-    }catch(error){
-        return res.status(401).json({ message: 'Invalid token.', error: error.message });
+    const token = req.cookies[COOKIE_NAME];
+    if (!token) {
+        return res.status(401).json({ message: 'Please log in to continue' });
     }
+
+    const reject = () => {
+        endSession(res);
+        return res.status(401).json({ message: 'Your session has expired. Please log in again.' });
+    };
+
+    let session;
+    try {
+        session = readSession(token);
+    } catch {
+        return reject();
+    }
+
+    // Check the database on every request: the user may be gone or logged out
+    const user = await User.findById(session.id);
+    if (!user || (user.tokenVersion || 0) !== session.v) {
+        return reject();
+    }
+
+    req.user = user;
+    return next();
 };
 
 module.exports = protect;

@@ -1,36 +1,39 @@
+const axios = require('axios');
 const nodemailer = require('nodemailer');
 
-const sendEmail = async (options) => {
-    try{
-        if(!process.env.EMAIL_USER || !process.env.EMAIL_PASS){
-            throw new Error('Email credentials are not set in environment variables');
-        }
-        const transporter = nodemailer.createTransport({
-            service: 'gmail',
-            auth: {
-                user: process.env.EMAIL_USER,
-                pass: process.env.EMAIL_PASS
-            }
-        });
+// Brevo's HTTPS API works on hosts that block SMTP ports (such as Render's free plan).
+const sendWithBrevo = ({ to, subject, text }) =>
+    axios.post(
+        'https://api.brevo.com/v3/smtp/email',
+        {
+            sender: { name: 'NextMail AI', email: process.env.EMAIL_FROM || process.env.EMAIL_USER },
+            to: [{ email: to }],
+            subject,
+            textContent: text,
+        },
+        { headers: { 'api-key': process.env.BREVO_API_KEY }, timeout: 15000 }
+    );
 
-        const mailOptions = {
-            from: process.env.EMAIL_USER,
-            to: options.to,
-            subject: options.subject,
-            text: options.text,
-            html: `<p>${options.text}</p>`
-        };
+const sendWithGmail = ({ to, subject, text }) => {
+    const transporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
+    });
 
-        console.log("FROM:", process.env.EMAIL_USER);
-        console.log("TO:", options.to);
+    return transporter.sendMail({ from: process.env.EMAIL_USER, to, subject, text });
+};
 
-        await transporter.sendMail(mailOptions);
-        console.log('Email sent successfully');
+const sendEmail = async (message) => {
+    if (process.env.BREVO_API_KEY) {
+        await sendWithBrevo(message);
+    } else if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+        await sendWithGmail(message);
+    } else {
+        throw new Error('No email provider is configured');
     }
-    catch(error){
-        console.log('Error sending email:' , error.message);
-        throw error;
-    }
-}
+};
 
 module.exports = sendEmail;

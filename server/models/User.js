@@ -1,55 +1,56 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 
-const userSchema = new mongoose.Schema({
-    email: {
-        type: String,
-        required: true,
-        unique: true,
-        lowercase: true,
-        trim: true
+const userSchema = new mongoose.Schema(
+    {
+        email: {
+            type: String,
+            required: true,
+            unique: true,
+            lowercase: true,
+            trim: true,
+        },
+        password: {
+            type: String,
+            required: true,
+            select: false,
+        },
+        username: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+        isVerified: {
+            type: Boolean,
+            default: false,
+            select: false,
+        },
+        otp: { type: String, select: false },
+        otpExpiry: { type: Date, select: false },
+        otpSentAt: { type: Date, select: false },
+        otpAttempts: { type: Number, default: 0, select: false },
+        // Increased on logout, which invalidates every token issued before it
+        tokenVersion: { type: Number, default: 0 },
+        // Set only while unverified. MongoDB deletes the account after this time.
+        unverifiedExpiresAt: { type: Date, select: false, expires: 0 },
     },
-    password: {
-        type: String,
-        required: true,
-        minlength: 6,
-        select:false
-    },
-    username: {
-        type: String,
-        required : true
-    },
-    isVerified: {
-        type: Boolean,
-        default: false,
-        select: false
-    },
-    otp: {
-        type: String,
-        select:false
-    },
-    otpExpiry: {
-        type: Date
-    }
+    { timestamps: true }
+);
 
+// Hash the password before saving
+userSchema.pre('save', async function () {
+    if (!this.isModified('password')) return;
+    this.password = await bcrypt.hash(this.password, 12);
 });
 
-//Hash password before saving
-//example: Avis@1234  -> almntyehfgiosopdnshjwmajdbh
-userSchema.pre('save', async function() {
-    if (!this.isModified('password')){
-        return;
-    }
-    const salt = await bcrypt.genSalt(10);
-    this.password = await bcrypt.hash(this.password, salt);
-    
-});
+// Compare a login attempt with the stored hash
+userSchema.methods.comparePassword = function (candidatePassword) {
+    return bcrypt.compare(candidatePassword, this.password);
+};
 
-//Compare password for login
-//example: Avis@1234  -> almntyehfgiosopdnshjwmajdbh
-userSchema.methods.comparePassword = async function(candidatePassword){
-    return await bcrypt.compare(candidatePassword, this.password);
-}
+// The only user fields that are ever sent to the browser
+userSchema.methods.toPublic = function () {
+    return { id: String(this._id), username: this.username, email: this.email };
+};
 
-const User = mongoose.model('User', userSchema);
-module.exports = User;
+module.exports = mongoose.model('User', userSchema);
