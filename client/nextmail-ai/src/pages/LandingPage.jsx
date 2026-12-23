@@ -31,15 +31,15 @@ const LandingPage = () => {
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="flex justify-between items-center h-20">
                         <div className="flex items-center">
-                            <span className="text-2xl font-black bg-gradient-to-r from-primary-600 to-indigo-600 bg-clip-text text-transparent">
-                                MailGen AI
+                            <span className="text-xl sm:text-2xl font-black whitespace-nowrap bg-gradient-to-r from-primary-600 to-indigo-600 bg-clip-text text-transparent">
+                                NextMail AI
                             </span>
                         </div>
-                        <div className="flex items-center space-x-4">
+                        <div className="flex items-center space-x-1 sm:space-x-4">
                             {user ? (
                                 <Link
                                     to="/dashboard"
-                                    className="inline-flex items-center justify-center px-6 py-2.5 border border-transparent text-sm font-medium rounded-full text-white bg-primary-600 hover:bg-primary-700 hover:shadow-lg hover:shadow-primary-500/30 transition-all duration-200"
+                                    className="inline-flex items-center justify-center px-4 sm:px-6 py-2.5 whitespace-nowrap border border-transparent text-sm font-medium rounded-full text-white bg-primary-600 hover:bg-primary-700 hover:shadow-lg hover:shadow-primary-500/30 transition-all duration-200"
                                 >
                                     Go to Dashboard
                                 </Link>
@@ -47,13 +47,13 @@ const LandingPage = () => {
                                 <>
                                     <Link
                                         to="/login"
-                                        className="text-gray-600 hover:text-gray-900 font-medium px-3 py-2 text-sm transition-colors"
+                                        className="text-gray-600 hover:text-gray-900 font-medium px-2 sm:px-3 py-2 whitespace-nowrap text-sm transition-colors"
                                     >
                                         Log in
                                     </Link>
                                     <Link
                                         to="/signup"
-                                        className="inline-flex items-center justify-center px-6 py-2.5 border border-transparent text-sm font-medium rounded-full text-white bg-primary-600 hover:bg-primary-700 hover:shadow-lg hover:shadow-primary-500/30 transition-all duration-200"
+                                        className="inline-flex items-center justify-center px-4 sm:px-6 py-2.5 whitespace-nowrap border border-transparent text-sm font-medium rounded-full text-white bg-primary-600 hover:bg-primary-700 hover:shadow-lg hover:shadow-primary-500/30 transition-all duration-200"
                                     >
                                         Get Started
                                     </Link>
@@ -120,7 +120,7 @@ const LandingPage = () => {
                             Ready to scale your outreach?
                         </h2>
                         <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-gray-300">
-                            Join hundreds of sales professionals using MailGen to accelerate their pipeline today.
+                            Join hundreds of sales professionals using NextMail AI to accelerate their pipeline today.
                         </p>
                         <div className="mt-10 flex items-center justify-center gap-x-6">
                             <Link
@@ -149,7 +149,7 @@ const LandingPage = () => {
                     <span className="text-xl font-black bg-gradient-to-r from-gray-800 to-gray-600 bg-clip-text text-transparent mb-4">
                         NextMail AI
                     </span>
-                    <p className="text-gray-500 text-sm">© {new Date().getFullYear()} MailGen AI. All rights reserved.</p>
+                    <p className="text-gray-500 text-sm">© {new Date().getFullYear()} NextMail AI. All rights reserved.</p>
                 </div>
             </footer>
         </div>
