@@ -27,5 +27,8 @@ const EmailHistorySchema = new mongoose.Schema({
     }
 }, { timestamps: true });
 
+// Makes "newest history for this user" fast
+EmailHistorySchema.index({ user: 1, createdAt: -1 });
+
 const EmailHistory = mongoose.model('EmailHistory', EmailHistorySchema);
 module.exports = EmailHistory;

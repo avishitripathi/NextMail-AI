@@ -1,32 +1,44 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import Layout from './components/Layout';
+import { PublicOnlyRoute } from './components/RouteGuards';
+import { useAuth } from './context/AuthContext.jsx';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import VerifyOtp from './pages/VerifyOtp';
 import Dashboard from './pages/Dashboard';
-import LandingPage from './pages/LandingPage';
-import { useAuth } from './context/AuthContext.jsx';
+import About from './pages/About';
+
+// A new key per user throws away the previous user's prompt, results and history
+const DashboardPage = () => {
+    const { user } = useAuth();
+    return <Dashboard key={user?.id || 'guest'} />;
+};
+
+export const AppRoutes = () => (
+    <Routes>
+        {/* Public: anyone can open the app. The API still protects all user data. */}
+        <Route element={<Layout />}>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/about" element={<About />} />
+        </Route>
+
+        <Route element={<PublicOnlyRoute />}>
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+            <Route path="/verify-otp" element={<VerifyOtp />} />
+        </Route>
+
+        {/* Old bookmarks and unknown paths */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+);
 
 function App() {
-    const { user, loading } = useAuth();
-
-    if (loading) return <div className="min-h-screen flex items-center justify-center text-gray-500">Loading...</div>;
-
     return (
         <Router>
             <Toaster position="top-right" />
-            <Routes>
-                <Route path="/" element={<LandingPage />} />
-                <Route path="/login" element={!user ? <Login /> : <Navigate to="/dashboard" />} />
-                <Route path="/signup" element={!user ? <Signup /> : <Navigate to="/dashboard" />} />
-                <Route path="/verify-otp" element={<VerifyOtp />} />
-
-                {/* Protected Routes */}
-                <Route path="/dashboard" element={user ? <Layout /> : <Navigate to="/login" />}>
-                    <Route index element={<Dashboard />} />
-                </Route>
-            </Routes>
+            <AppRoutes />
         </Router>
     );
 }

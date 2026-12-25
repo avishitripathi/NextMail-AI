@@ -8,9 +8,9 @@ body:
 
     \  \"username\": \"Avishi\",\r
 
-    \  \"email\": \"avishi.23bce1136o@vitbhopal.ac.in\",\r
+    \  \"email\": \"test@example.com\",\r
 
-    \  \"password\": \"123456\"\r
+    \  \"password\": \"change-me-password\"\r
 
     }"
 order: 1786474943980

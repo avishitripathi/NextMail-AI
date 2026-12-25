@@ -1,75 +1,117 @@
-import React, { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import api from '../utils/api';
-import { useAuth } from '../context/AuthContext';
+import api, { errorMessage } from '../utils/api';
+import { useAuth } from '../context/AuthContext.jsx';
+import AuthShell from '../components/AuthShell';
+import Alert from '../components/Alert';
+
+const STORAGE_KEY = 'pendingVerificationEmail';
+
+// Keeps the address across a page refresh (only the email, never a secret)
+const rememberedEmail = (email) => {
+    try {
+        if (email) sessionStorage.setItem(STORAGE_KEY, email);
+        return email || sessionStorage.getItem(STORAGE_KEY);
+    } catch {
+        return email;
+    }
+};
 
 const VerifyOtp = () => {
-    const [otp, setOtp] = useState('');
-    const [loading, setLoading] = useState(false);
     const location = useLocation();
-    const navigate = useNavigate();
-    const { login } = useAuth();
+    const [email] = useState(() => rememberedEmail(location.state?.email));
+    const [otp, setOtp] = useState('');
+    const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
+    const [cooldown, setCooldown] = useState(0);
+    const { setUser } = useAuth();
 
-    const userId = location.state?.userId;
-    const email = location.state?.email;
+    useEffect(() => {
+        if (!cooldown) return undefined;
+        const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
+        return () => clearTimeout(timer);
+    }, [cooldown]);
 
-    if (!userId) {
-        navigate('/signup');
-        return null;
-    }
+    if (!email) return <Navigate to="/signup" replace />;
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setError('');
         setLoading(true);
         try {
-            const { data } = await api.post('/auth/verify-otp', { userId, otp });
-            login(data);
+            const { data } = await api.post('/auth/verify-otp', { email, otp });
             toast.success('Email verified successfully!');
-            navigate('/dashboard');
-        } catch (error) {
-            toast.error(error.response?.data?.message || 'Verification failed');
+            try {
+                sessionStorage.removeItem(STORAGE_KEY);
+            } catch {
+                // storage blocked
+            }
+            setUser(data.user); // PublicOnlyRoute then redirects
+        } catch (err) {
+            setError(errorMessage(err, 'Verification failed. Please try again.'));
         } finally {
             setLoading(false);
         }
     };
 
+    const handleResend = async () => {
+        setError('');
+        setCooldown(60);
+        try {
+            const { data } = await api.post('/auth/resend-otp', { email });
+            toast.success(data.message);
+        } catch (err) {
+            setError(errorMessage(err, 'Could not send a new code.'));
+        }
+    };
+
     return (
-        <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-            <div className="sm:mx-auto sm:w-full sm:max-w-md">
-                <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">Verify your email</h2>
-                <p className="mt-2 text-center text-sm text-gray-600">
-                    We sent a code to <span className="font-medium text-gray-900">{email}</span>
-                </p>
-            </div>
-
-            <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-                <div className="bg-white py-8 px-4 shadow-sm border border-gray-100 sm:rounded-xl sm:px-10">
-                    <form className="space-y-6" onSubmit={handleSubmit}>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 text-center mb-2">Enter 6-digit OTP</label>
-                            <input
-                                type="text"
-                                required
-                                maxLength={6}
-                                value={otp}
-                                onChange={(e) => setOtp(e.target.value)}
-                                className="appearance-none block w-full px-3 py-3 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 text-center text-2xl tracking-widest font-mono"
-                                placeholder="000000"
-                            />
-                        </div>
-
-                        <button
-                            type="submit"
-                            disabled={loading || otp.length !== 6}
-                            className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50"
-                        >
-                            {loading ? 'Verifying...' : 'Verify Email'}
-                        </button>
-                    </form>
+        <AuthShell
+            title="Verify your email"
+            subtitle={
+                <>
+                    Enter the code sent to <span className="font-medium text-gray-900">{email}</span>
+                </>
+            }
+            footer={
+                <Link to="/login" className="font-medium text-primary-600 hover:text-primary-500">
+                    Back to sign in
+                </Link>
+            }
+        >
+            <form className="space-y-5" onSubmit={handleSubmit}>
+                <Alert>{error}</Alert>
+                <div>
+                    <label htmlFor="otp" className="block text-sm font-medium text-gray-700 text-center mb-2">
+                        Enter 6-digit code
+                    </label>
+                    <input
+                        id="otp"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        required
+                        maxLength={6}
+                        value={otp}
+                        onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                        className="input border-gray-300 py-3 text-center text-2xl tracking-widest font-mono"
+                        placeholder="000000"
+                    />
                 </div>
-            </div>
-        </div>
+                <button type="submit" disabled={loading || otp.length !== 6} className="btn-primary w-full">
+                    {loading ? 'Verifying...' : 'Verify email'}
+                </button>
+                <button
+                    type="button"
+                    onClick={handleResend}
+                    disabled={cooldown > 0}
+                    className="w-full text-sm font-medium text-primary-600 disabled:text-gray-400"
+                >
+                    {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
+                </button>
+            </form>
+        </AuthShell>
     );
 };
 

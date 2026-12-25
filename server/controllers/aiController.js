@@ -7,35 +7,8 @@ const EmailHistory = require('../models/EmailHistory');
 // ================================
 exports.generateEmail = async (req, res) => {
     try {
+        // Already validated and trimmed by the route
         const { prompt } = req.body;
-
-        // Check prompt
-        if (!prompt) {
-            return res.status(400).json({
-                message: 'Prompt is required'
-            });
-        }
-
-        // Check prompt type
-        if (typeof prompt !== 'string') {
-            return res.status(400).json({
-                message: 'Prompt must be a string'
-            });
-        }
-
-        // Check empty prompt
-        if (prompt.trim().length === 0) {
-            return res.status(400).json({
-                message: 'Prompt cannot be empty'
-            });
-        }
-
-        // Check prompt length
-        if (prompt.length > 2000) {
-            return res.status(400).json({
-                message: 'Prompt cannot exceed 2000 characters'
-            });
-        }
 
         // Check Groq API key
         const groqApiKey = process.env.GROQ_API_KEY;
@@ -55,6 +28,11 @@ exports.generateEmail = async (req, res) => {
 You are an expert job outreach strategist.
 
 Your task is to generate a HIGH-CONVERTING cold email to a recruiter for a job opportunity.
+
+NETWORKING REQUESTS:
+- If the user asks for networking, advice, a referral or an introduction rather than a job application,
+  write all four fields for that goal instead. Do not turn it into a job application, and do not
+  apply the CONTEXT ASSUMPTIONS below.
 
 IMPORTANT:
 - Even if the user gives only 2–4 words, assume realistic context.
@@ -143,12 +121,12 @@ FOLLOW-UP EMAIL:
                     },
                     {
                         role: 'user',
-                        content: prompt.trim()
+                        content: prompt
                     }
                 ],
 
                 temperature: 0.7,
-                max_tokens: 1024,
+                max_tokens: 2048, // reasoning tokens count towards this limit
             },
             {
                 headers: {
@@ -186,42 +164,31 @@ FOLLOW-UP EMAIL:
         try {
             parsedResponse = JSON.parse(generatedText);
         } catch (parseError) {
+            console.error('JSON parse error:', parseError.message);
 
-            console.error(
-                'JSON parse error:',
-                parseError.message
-            );
-
-            console.error(
-                'Generated text:',
-                generatedText
-            );
-
-            return res.status(500).json({
-                message: 'Failed to parse AI response',
-                error: 'The AI generated invalid JSON. Please try again.'
+            return res.status(502).json({
+                message: 'The AI returned an unreadable response. Please try again.'
             });
         }
 
 
         // ================================
-        // GET GENERATED DATA
+        // GET AND VALIDATE GENERATED DATA
         // ================================
+
+        const readField = (name) =>
+            typeof parsedResponse?.[name] === 'string' ? parsedResponse[name].trim() : '';
 
         const emailData = {
-            subject: parsedResponse.subject || '',
-            emailBody: parsedResponse.emailBody || '',
-            linkedInDM: parsedResponse.linkedInDM || '',
-            followUpEmail: parsedResponse.followUpEmail || ''
+            subject: readField('subject'),
+            emailBody: readField('emailBody'),
+            linkedInDM: readField('linkedInDM'),
+            followUpEmail: readField('followUpEmail')
         };
 
-
-        // ================================
-        // VALIDATE AI RESPONSE
-        // ================================
-
-        if (!emailData.subject || !emailData.emailBody) {
-            return res.status(500).json({
+        // The database requires all four parts
+        if (Object.values(emailData).some((value) => !value)) {
+            return res.status(502).json({
                 message: 'AI generated incomplete email data. Please try again.'
             });
         }
@@ -233,11 +200,10 @@ FOLLOW-UP EMAIL:
 
         const historyEntry = await EmailHistory.create({
 
-            // IMPORTANT:
-            // Your EmailHistory model uses "user"
+            // Ownership always comes from the session, never from the request body
             user: req.user._id,
 
-            prompt: prompt.trim(),
+            prompt,
 
             subject: emailData.subject,
 
@@ -268,33 +234,24 @@ FOLLOW-UP EMAIL:
 
     } catch (error) {
 
+        // Log the status and message only: never headers, which hold the API key
         console.error(
             'AI Generation Error:',
-            error.response?.data || error.message
+            error.response?.status || '',
+            error.response?.data?.error?.message || error.message
         );
 
 
         // Groq rate limit
         if (error.response?.status === 429) {
             return res.status(429).json({
-                message: 'Too many requests. Please wait a moment before trying again.',
-                error: 'Rate limit exceeded'
+                message: 'Too many requests. Please wait a moment before trying again.'
             });
         }
 
 
-        // Groq API error
-        if (error.response?.data) {
-            return res.status(500).json({
-                message: 'Failed to generate email',
-                error: error.response.data
-            });
-        }
-
-
-        return res.status(500).json({
-            message: 'Failed to generate email',
-            error: error.message
+        return res.status(502).json({
+            message: 'Failed to generate email. Please try again.'
         });
     }
 };
@@ -305,29 +262,14 @@ FOLLOW-UP EMAIL:
 // GET EMAIL HISTORY
 // ================================
 exports.getHistory = async (req, res) => {
-    try {
+    // Filtering by the session user is what keeps history private
+    const history = await EmailHistory
+        .find({ user: req.user._id })
+        .sort({ createdAt: -1 })
+        .limit(50);
 
-        const history = await EmailHistory
-            .find({ user: req.user._id })
-            .sort({ createdAt: -1 });
-
-
-        return res.status(200).json({
-            message: 'Email history fetched successfully',
-            data: history
-        });
-
-
-    } catch (error) {
-
-        console.error(
-            'Get history error:',
-            error.message
-        );
-
-        return res.status(500).json({
-            message: 'Failed to fetch history',
-            error: error.message
-        });
-    }
+    return res.status(200).json({
+        message: 'Email history fetched successfully',
+        data: history
+    });
 };

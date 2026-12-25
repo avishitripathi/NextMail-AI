@@ -1,31 +1,26 @@
 const dns = require('dns');
-
-dns.setServers(['8.8.8.8', '8.8.4.4']);
-
-
-const express = require("express");
-const dotenv = require('dotenv');
+const { env, assertRequiredEnv } = require('./config/env');
 const connectDB = require('./config/db');
-const authRoutes = require('./routes/authRoutes');
-const aiRoutes = require('./routes/aiRoutes');
-const PORT = process.env.PORT || 3000;
+const createApp = require('./app');
 
+// Some local networks cannot resolve MongoDB Atlas "mongodb+srv" records,
+// so use Google DNS during development. Hosting providers do not need this.
+if (!env.isProduction) {
+    dns.setServers(['8.8.8.8', '8.8.4.4']);
+}
 
-//ENV Variables
-require('dotenv').config();
-//Connect to MongoDB
-connectDB();
+async function start() {
+    assertRequiredEnv();
+    await connectDB(env.mongoUri);
 
-const app = express();
+    // 0.0.0.0 makes the server reachable from outside the container (Render).
+    createApp().listen(env.port, '0.0.0.0', (error) => {
+        if (error) throw error;
+        console.log(`Server is running on port ${env.port}`);
+    });
+}
 
-//MIDDLEWARE
-app.use(express.json());
-
-//ROUTES
-app.use('/api/auth', authRoutes);
-app.use('/api/ai', aiRoutes);
-
-
-app.listen(PORT, () => {
-    console.log(`Server is running on port ${PORT}`);
+start().catch((error) => {
+    console.error('Failed to start server:', error.message);
+    process.exit(1);
 });
