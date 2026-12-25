@@ -1,16 +1,27 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import Layout from './components/Layout';
-import { ProtectedRoute, PublicOnlyRoute } from './components/RouteGuards';
+import { PublicOnlyRoute } from './components/RouteGuards';
+import { useAuth } from './context/AuthContext.jsx';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import VerifyOtp from './pages/VerifyOtp';
 import Dashboard from './pages/Dashboard';
-import LandingPage from './pages/LandingPage';
+import About from './pages/About';
+
+// A new key per user throws away the previous user's prompt, results and history
+const DashboardPage = () => {
+    const { user } = useAuth();
+    return <Dashboard key={user?.id || 'guest'} />;
+};
 
 export const AppRoutes = () => (
     <Routes>
-        <Route path="/" element={<LandingPage />} />
+        {/* Public: anyone can open the app. The API still protects all user data. */}
+        <Route element={<Layout />}>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/about" element={<About />} />
+        </Route>
 
         <Route element={<PublicOnlyRoute />}>
             <Route path="/login" element={<Login />} />
@@ -18,12 +29,7 @@ export const AppRoutes = () => (
             <Route path="/verify-otp" element={<VerifyOtp />} />
         </Route>
 
-        <Route element={<ProtectedRoute />}>
-            <Route path="/dashboard" element={<Layout />}>
-                <Route index element={<Dashboard />} />
-            </Route>
-        </Route>
-
+        {/* Old bookmarks and unknown paths */}
         <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
 );

@@ -260,6 +260,16 @@ test('email generation saves history and each user sees only their own', async (
     assert.equal(theirs.body.data.length, 0);
 });
 
+test('a visitor cannot read saved history or spend the Groq quota', async () => {
+    const owner = await signedInAgent();
+    await owner.post('/api/ai/generate-email').send({ prompt: 'private prompt' }).expect(200);
+
+    const history = await request(app).get('/api/ai/history').expect(401);
+    assert.doesNotMatch(JSON.stringify(history.body), /private prompt/);
+    await request(app).post('/api/ai/generate-email').send({ prompt: 'free ride' }).expect(401);
+    assert.equal(await EmailHistory.countDocuments(), 1);
+});
+
 test('AI failures return safe messages and save nothing', async () => {
     const agent = await signedInAgent();
     const generate = () => agent.post('/api/ai/generate-email').send({ prompt: 'SDE role' });

@@ -1,9 +1,10 @@
 # NextMail AI 📧🤖
 
-NextMail AI is an AI-powered cold email generator for job outreach, built with the **MERN stack** and the **Groq API**. From a short prompt it writes a subject line, a cold email, a LinkedIn DM and a follow-up email, and keeps a private history for each user.
+NextMail AI is an AI writing assistant for job outreach and professional networking, built with the **MERN stack** and the **Groq API**. From a short prompt it writes a subject line, a cold email, a LinkedIn DM and a follow-up email, and keeps a private history for each user.
 
 ## 🚀 Features
 
+* 🌐 **Public dashboard**: visitors can explore the app and sample drafts without an account
 * ✨ **AI email generation** with Groq (`openai/gpt-oss-120b`)
 * 🔐 **Authentication**: sign up, email verification code, login, logout
 * 🍪 **Secure sessions**: JWT in an HTTP-only cookie that survives page refreshes
@@ -11,6 +12,17 @@ NextMail AI is an AI-powered cold email generator for job outreach, built with t
 * 🛡️ **Hardened API**: input validation, rate limiting, security headers, CORS allow-list
 * 📱 **Responsive UI** with loading, error and empty states
 * ✅ **Automated tests** for the API and the React app
+
+## 👀 Visitors and members
+
+| | Visitor | Signed in |
+| --- | --- | --- |
+| Dashboard and "How it works" | Yes | Yes |
+| Hand-written sample drafts | Yes | |
+| Generate with Groq | Asked to sign up or log in | Yes |
+| Saved history | No | Own history only |
+
+The pages are public; the data is not. `/api/ai/*` rejects requests without a valid session, so hiding or changing frontend code grants no access. A visitor's typed prompt is kept in the browser tab so it is still there after signing up.
 
 ## 🛠️ Tech Stack
 
@@ -53,8 +65,9 @@ NextMail-AI/
 │   ├── src/
 │   │   ├── components/     # Layout, navbar, route guards, form pieces
 │   │   ├── context/        # AuthContext (who is logged in)
-│   │   ├── pages/          # Landing, Login, Signup, VerifyOtp, Dashboard
-│   │   ├── utils/api.js    # Axios client
+│   │   ├── pages/          # Dashboard, About, Login, Signup, VerifyOtp
+│   │   ├── data/           # Sample drafts and navigation links
+│   │   ├── utils/          # Axios client and browser storage
 │   │   └── test/
 │   ├── vercel.mjs          # API rewrite and SPA routing
 │   └── vite.config.js      # Dev proxy
@@ -169,7 +182,12 @@ Render's free web services block SMTP ports, so Gmail SMTP does not work there. 
 3. Deploy, then put the Vercel URL (no trailing slash) into `CLIENT_URL` on Render and redeploy the backend.
 
 ### 5. Check the live site
-Sign up, verify, generate an email, refresh, log out. Free Render services sleep when idle, so the first request can take about a minute.
+1. In a private window, open your Vercel **production** URL. The dashboard should appear with no login page. (Preview URLs can ask for a Vercel login when Deployment Protection is on.)
+2. Open `<your-vercel-url>/api/health`; it should report `ok`. This confirms the `/api` rewrite.
+3. Click **Generate Email** as a visitor; you should be asked to sign up.
+4. Sign up, enter the emailed code, generate an email, refresh, check History, log out.
+
+ Free Render services sleep when idle, so the first request can take about a minute.
 
 ## 🛡️ Security Considerations
 
