@@ -2,6 +2,17 @@
 
 NextMail AI is an AI writing assistant for job outreach and professional networking, built with the **MERN stack** and the **Groq API**. From a short prompt it writes a subject line, a cold email, a LinkedIn DM and a follow-up email, and keeps a private history for each user.
 
+<!-- Add your links once deployed -->
+[🌐 Live Demo](YOUR_VERCEL_URL) • [💻 GitHub](https://github.com/avishitripathi/NextMail-AI)
+
+---
+
+## 📸 Preview
+
+| Dashboard | AI Email Generation |
+|:---------:|:-------------------:|
+| ![Dashboard](screenshots/dashboard.png) | ![Working AI Email Generation](screenshots/working.png) |
+
 ## 🚀 Features
 
 * 🌐 **Public dashboard**: visitors can explore the app and sample drafts without an account
